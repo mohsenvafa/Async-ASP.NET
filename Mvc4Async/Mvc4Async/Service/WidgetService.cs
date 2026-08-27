@@ -1,48 +1,37 @@
-﻿using System.Collections.Generic;
-using System.Net;
-using System.Net.Http;
-using System.Threading;
-using System.Threading.Tasks;
-using Mvc4Async.Models;
+﻿using Mvc4Async.Models;
 using Newtonsoft.Json;
+using Microsoft.Extensions.Configuration;
 
-namespace Mvc4Async.Service
+namespace Mvc4Async.Service;
+
+public class WidgetService
 {
-    public class WidgetService
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IConfiguration _configuration;
+
+    public WidgetService(IHttpClientFactory httpClientFactory, IConfiguration configuration)
     {
-        public async Task<List<Widget>> GetWidgetsAsync(
-        CancellationToken cancelToken = default(CancellationToken))
-        {
-            using (HttpClient httpClient = new HttpClient())
-            {
-                var uri = Util.getServiceUri("widgets");
-                var response = await httpClient.GetAsync(uri, cancelToken);
-                return (await response.Content.ReadAsAsync<List<Widget>>());
-            }
-        }
+        _httpClientFactory = httpClientFactory;
+        _configuration = configuration;
+    }
 
-        // The following method shows the simplest possible async GetAsync
-        // which doesn't use the CancellationToken
-        public async Task<List<Widget>> GetWidgetsAsync()
-        {
-            using (HttpClient httpClient = new HttpClient())
-            {
-                var uri = Util.getServiceUri("widgets");
-                var response = await httpClient.GetAsync(uri);
-                return (await response.Content.ReadAsAsync<List<Widget>>());
-            }
+    public async Task<List<Widget>> GetWidgetsAsync(CancellationToken cancelToken = default)
+    {
+        var httpClient = _httpClientFactory.CreateClient("WidgetService");
+        var uri = Util.GetServiceUri(_configuration, "widgets");
+        var response = await httpClient.GetAsync(uri, cancelToken);
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsStringAsync(cancelToken);
+        return JsonConvert.DeserializeObject<List<Widget>>(content) ?? new List<Widget>();
+    }
 
-        }
-
-        public List<Widget> GetWidgets()
-        {
-            var uri = Util.getServiceUri("widgets");
-            using (WebClient webClient = new WebClient())
-            {
-                return JsonConvert.DeserializeObject<List<Widget>>(
-                    webClient.DownloadString(uri)
-                );
-            }
-        }
+    public List<Widget> GetWidgets()
+    {
+        var httpClient = _httpClientFactory.CreateClient("WidgetService");
+        var uri = Util.GetServiceUri(_configuration, "widgets");
+        var response = httpClient.GetAsync(uri).Result;
+        response.EnsureSuccessStatusCode();
+        var content = response.Content.ReadAsStringAsync().Result;
+        return JsonConvert.DeserializeObject<List<Widget>>(content) ?? new List<Widget>();
     }
 }

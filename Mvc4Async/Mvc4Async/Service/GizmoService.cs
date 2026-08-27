@@ -1,48 +1,37 @@
-﻿using System.Collections.Generic;
-using System.Net;
-using System.Net.Http;
-using System.Threading;
-using System.Threading.Tasks;
-using Mvc4Async.Models;
+﻿using Mvc4Async.Models;
 using Newtonsoft.Json;
+using Microsoft.Extensions.Configuration;
 
-namespace Mvc4Async.Service
+namespace Mvc4Async.Service;
+
+public class GizmoService
 {
-    public class GizmoService
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IConfiguration _configuration;
+
+    public GizmoService(IHttpClientFactory httpClientFactory, IConfiguration configuration)
     {
-        public async Task<List<Gizmo>> GetGizmosAsync(
-            // Implementation removed.
-            CancellationToken cancelToken = default(CancellationToken))
-        {
-            var uri = Util.getServiceUri("Gizmos");
-            using (HttpClient httpClient = new HttpClient())
-            {
-                var response = await httpClient.GetAsync(uri, cancelToken);
-                return (await response.Content.ReadAsAsync<List<Gizmo>>());
-            }
-        }
+        _httpClientFactory = httpClientFactory;
+        _configuration = configuration;
+    }
 
-        //  Simpler API, no CancellationToken
-        public async Task<List<Gizmo>> GetGizmosAsync()
-        {
-            var uri = Util.getServiceUri("Gizmos");
-            using (HttpClient httpClient = new HttpClient())
-            {
-                var response = await httpClient.GetAsync(uri);
-                return (await response.Content.ReadAsAsync<List<Gizmo>>());
-            }
-        }
-        // Implementation removed.
+    public async Task<List<Gizmo>> GetGizmosAsync(CancellationToken cancelToken = default)
+    {
+        var httpClient = _httpClientFactory.CreateClient("WidgetService");
+        var uri = Util.GetServiceUri(_configuration, "Gizmos");
+        var response = await httpClient.GetAsync(uri, cancelToken);
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsStringAsync(cancelToken);
+        return JsonConvert.DeserializeObject<List<Gizmo>>(content) ?? new List<Gizmo>();
+    }
 
-        public List<Gizmo> GetGizmos()
-        {
-            var uri = Util.getServiceUri("Gizmos");
-            using (WebClient webClient = new WebClient())
-            {
-                return JsonConvert.DeserializeObject<List<Gizmo>>(
-                    webClient.DownloadString(uri)
-                );
-            }
-        }
+    public List<Gizmo> GetGizmos()
+    {
+        var httpClient = _httpClientFactory.CreateClient("WidgetService");
+        var uri = Util.GetServiceUri(_configuration, "Gizmos");
+        var response = httpClient.GetAsync(uri).Result;
+        response.EnsureSuccessStatusCode();
+        var content = response.Content.ReadAsStringAsync().Result;
+        return JsonConvert.DeserializeObject<List<Gizmo>>(content) ?? new List<Gizmo>();
     }
 }

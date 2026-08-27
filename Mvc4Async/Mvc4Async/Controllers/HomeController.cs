@@ -1,24 +1,33 @@
-﻿using System;
-using System.Web.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Mvc4Async.Models;
-using System.Threading.Tasks;
 using Mvc4Async.Filters;
-using System.Web.UI;
-using System.Threading;
 using Mvc4Async.Service;
 
-namespace Mvc4Async.Controllers
+namespace Mvc4Async.Controllers;
+
+[UseStopwatch]
+[ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+public class HomeController : Controller
 {
-    [UseStopwatch]
-    [OutputCache(Location = OutputCacheLocation.None, NoStore = true)]
-    public class HomeController : Controller
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IConfiguration _configuration;
+
+    public HomeController(IHttpClientFactory httpClientFactory, IConfiguration configuration)
     {
-        public async Task<ActionResult> PWGasync()
-        {
-            ViewBag.SyncType = "Asynchronous";
-            var widgetService = new WidgetService();
-            var prodService = new ProductService();
-            var gizmoService = new GizmoService();
+        _httpClientFactory = httpClientFactory;
+        _configuration = configuration;
+    }
+
+    private WidgetService CreateWidgetService() => new WidgetService(_httpClientFactory, _configuration);
+    private ProductService CreateProductService() => new ProductService(_httpClientFactory, _configuration);
+    private GizmoService CreateGizmoService() => new GizmoService(_httpClientFactory, _configuration);
+    {
+    public async Task<IActionResult> PWGasync()
+    {
+        ViewBag.SyncType = "Asynchronous";
+        var widgetService = CreateWidgetService();
+        var prodService = CreateProductService();
+        var gizmoService = CreateGizmoService();
 
             var widgetTask = widgetService.GetWidgetsAsync();
             var prodTask = prodService.GetProductsAsync();
@@ -32,18 +41,16 @@ namespace Mvc4Async.Controllers
                gizmoTask.Result
                );
 
-            return View("PWG", pwgVM);
-        }
+        return View("PWG", pwgVM);
+    }
 
-        [AsyncTimeout(50)]
-        [HandleError(ExceptionType = typeof(TimeoutException), View = "TimeoutError")]
-        public async Task<ActionResult> PWGtimeOut(CancellationToken cancellationToken)
-        {
-            ViewBag.SyncType = "Asynchronous with CancellationToken";
+    public async Task<IActionResult> PWGtimeOut(CancellationToken cancellationToken)
+    {
+        ViewBag.SyncType = "Asynchronous with CancellationToken";
 
-            var widgetService = new WidgetService();
-            var prodService = new ProductService();
-            var gizmoService = new GizmoService();
+        var widgetService = CreateWidgetService();
+        var prodService = CreateProductService();
+        var gizmoService = CreateGizmoService();
 
             var widgetTask = widgetService.GetWidgetsAsync(cancellationToken);
             var prodTask = prodService.GetProductsAsync(cancellationToken);
@@ -57,83 +64,71 @@ namespace Mvc4Async.Controllers
                gizmoTask.Result
                );
 
-            return View("PWG", pwgVM);
-        }
+        return View("PWG", pwgVM);
+    }
 
-        public ActionResult PWG()
-        {
-            ViewBag.SyncType = "Synchronous";
-            var widgetService = new WidgetService();
-            var prodService = new ProductService();
-            var gizmoService = new GizmoService();
+    public IActionResult PWG()
+    {
+        ViewBag.SyncType = "Synchronous";
+        var widgetService = CreateWidgetService();
+        var prodService = CreateProductService();
+        var gizmoService = CreateGizmoService();
 
             var pwgVM = new ProdGizWidgetVM(
                 widgetService.GetWidgets(),
                 prodService.GetProducts(),
                 gizmoService.GetGizmos()
-               );
+           );
 
-            return View("PWG", pwgVM);
-        }
+        return View("PWG", pwgVM);
+    }
 
-        public async Task<ActionResult> WidgetsAsync()
-        {
-            ViewBag.SyncOrAsync = "Asynchronous";
-            var widgetService = new WidgetService();
-            return View("Widgets", await widgetService.GetWidgetsAsync());
-        }
+    public async Task<IActionResult> WidgetsAsync()
+    {
+        ViewBag.SyncOrAsync = "Asynchronous";
+        var widgetService = CreateWidgetService();
+        return View("Widgets", await widgetService.GetWidgetsAsync());
+    }
 
-        public ActionResult Widgets()
-        {
-            ViewBag.SyncOrAsync = "Synchronous";
-            var widgetService = new WidgetService();
+    public IActionResult Widgets()
+    {
+        ViewBag.SyncOrAsync = "Synchronous";
+        var widgetService = CreateWidgetService();
+        return View("Widgets", widgetService.GetWidgets());
+    }
 
-            return View("Widgets", widgetService.GetWidgets());
-        }
+    public async Task<IActionResult> GizmosCancelAsync(CancellationToken cancellationToken)
+    {
+        ViewBag.SyncOrAsync = "Asynchronous";
+        var gizmoService = CreateGizmoService();
+        return View("Gizmos", await gizmoService.GetGizmosAsync(cancellationToken));
+    }
 
-        [AsyncTimeout(150)]
-        [HandleError(ExceptionType = typeof(TimeoutException),
-                                            View = "TimeoutError")]
-        public async Task<ActionResult> GizmosCancelAsync(
-                               CancellationToken cancellationToken)
-        {
-            ViewBag.SyncOrAsync = "Asynchronous";
-            var gizmoService = new GizmoService();
-            return View("Gizmos",
-                await gizmoService.GetGizmosAsync(cancellationToken));
-        }
+    public async Task<IActionResult> GizmosAsync()
+    {
+        ViewBag.SyncOrAsync = "Asynchronous";
+        var gizmoService = CreateGizmoService();
+        return View("Gizmos", await gizmoService.GetGizmosAsync());
+    }
 
-        public async Task<ActionResult> GizmosAsync()
-        {
-            ViewBag.SyncOrAsync = "Asynchronous";
-            var gizmoService = new GizmoService();
-            return View("Gizmos", await gizmoService.GetGizmosAsync());
-        }
+    public IActionResult Gizmos()
+    {
+        ViewBag.SyncOrAsync = "Synchronous";
+        var gizmoService = CreateGizmoService();
+        return View("Gizmos", gizmoService.GetGizmos());
+    }
 
-        public ActionResult Gizmos()
-        {
-            ViewBag.SyncOrAsync = "Synchronous";
-            var gizmoService = new GizmoService();
-            return View("Gizmos", gizmoService.GetGizmos());
-        }
+    public async Task<IActionResult> ProductsAsync()
+    {
+        ViewBag.SyncOrAsync = "Asynchronous";
+        var productsService = CreateProductService();
+        return View("Products", await productsService.GetProductsAsync());
+    }
 
-        public async Task<ActionResult> ProductsAsync()
-        {
-            ViewBag.SyncOrAsync = "Asynchronous";
-            var productsService = new ProductService();
-            return View("Products", await productsService.GetProductsAsync());
-        }
-
-        public ActionResult Products()
-        {
-            ViewBag.SyncOrAsync = "Synchronous";
-            var prodService = new ProductService();
-            return View("Products", prodService.GetProducts());
-        }
-
-
-    } // End of HomeController
-       
-
+    public IActionResult Products()
+    {
+        ViewBag.SyncOrAsync = "Synchronous";
+        var prodService = CreateProductService();
+        return View("Products", prodService.GetProducts());
+    }
 }
-
